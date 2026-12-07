@@ -165,10 +165,14 @@ Bare navnene står her, aldri verdiene. Verdiene ligger i Railway, ikke i repoet
   Den sender meldinger til `/messages/ingest` og varsler frakobling til
   `/integrations/whatsapp/status`.
   Driftsnotater (feilsøkt 07.12.2026):
-  - **QR-kode for ny innlogging:** i Brief under Innstillinger → WhatsApp, eller `/qr` på tjenestens
-    egen adresse (står i Railway → tjenesten → Settings → Networking). **Skriv aldri tjenestens
-    adresse i dette repoet**, som er offentlig. Endepunktene er åpne (se «Gjenstår»). NB: adressen
-    står allerede som standardverdi i det offentlige frontend-repoet (`app.js`, `index.html`).
+  - **QR-kode for ny innlogging:** bare i Brief under Innstillinger → WhatsApp (på iPad eller PC hvis
+    telefonen skal scanne). Frontend går via backend (`/whatsapp/status`, `/whatsapp/qr`), og backend
+    sender `API_TOKEN` til tjenesten (`_wa_headers()`). Tjenesten krever tokenet på `/qr`, `/qr-data`,
+    `/logout` og `/fetch-history` (fra 07.12.2026). Nettleseren snakker aldri med tjenesten direkte.
+    `/whatsapp/*` i backend er bare for eieren (`OwnerUser`).
+  - **Adressen til tjenesten** hentes fra `wa_service_url` i brukerinnstillingene eller
+    `WHATSAPP_SERVICE_URL` i Railway. Den skal aldri stå i koden. Den sto tidligere i frontend og er
+    derfor kjent, men endepunktene er nå beskyttet.
   - **Innloggingsmappen `/app/.wwebjs_auth` er et Railway-volum.** Den skal aldri slettes, bare
     tømmes (`clearAuthState()`). `fs.rmSync` på selve mappen gir `EBUSY`. Før PR #1 i
     `whatsapp-service` ga det en krasj-løkke uten QR-kode («Application failed to respond»).
@@ -244,14 +248,6 @@ Bare navnene står her, aldri verdiene. Verdiene ligger i Railway, ikke i repoet
   2. Billig klassifisering med Haiku først («skoleinfo eller elevinnlevering?»).
   3. Hopp over åpenbare mønstre som «Foto fra kameraet» og «Skjermbilde». Dette er noe
      risikabelt, siden ukeplanen kan være et bilde.
-- **`whatsapp-service` (privat repo) har åpne endepunkter** (sjekket 21.11.2026): `/logout`, `/qr`,
-  `/qr-data` og `/fetch-history` krever ikke `API_TOKEN`. Alle som kjenner adressen, kan logge ut
-  WhatsApp-koblingen eller skanne QR-koden når den venter på tilkobling. `/` viser navnet på siste
-  gruppe. Filen `gitignore` mangler også punktum (`.gitignore`). Ingen hemmeligheter i repoet eller
-  historikken. Eieren venter med rettelsen til det blir behov. **Må rettes før repoet eventuelt gjøres
-  offentlig.** Plan: tjenesten krever `x-api-token` på disse endepunktene (`/` forblir åpen for
-  Railways helsesjekk, men uten gruppenavn), og backend-proxyen (`/whatsapp/status|qr|logout`)
-  sender med `API_TOKEN`. Backend merges først.
 - Kosmetisk: `whatsapp_status` er definert to ganger i `main.py` (ca. linje 1225). Harmløst.
 
 ## Arbeidsflyt
