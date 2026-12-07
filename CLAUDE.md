@@ -162,10 +162,13 @@ Bare navnene står her, aldri verdiene. Verdiene ligger i Railway, ikke i repoet
 - **WhatsApp-tjenesten** (Node.js/Baileys, egen Railway-tjeneste, privat repo
   `t-rulez/whatsapp-service`, som kan legges til i økten ved behov). Den er egen fordi den må holde en
   åpen WhatsApp Web-tilkobling 24/7, bare finnes for Node.js, og ikke skal brytes av backend-deploys.
+  Den sender meldinger til `/messages/ingest` og varsler frakobling til
+  `/integrations/whatsapp/status`.
   Driftsnotater (feilsøkt 07.12.2026):
   - **QR-kode for ny innlogging:** i Brief under Innstillinger → WhatsApp, eller `/qr` på tjenestens
     egen adresse (står i Railway → tjenesten → Settings → Networking). **Skriv aldri tjenestens
-    adresse i dette repoet**, som er offentlig. Endepunktene er åpne (se «Gjenstår»).
+    adresse i dette repoet**, som er offentlig. Endepunktene er åpne (se «Gjenstår»). NB: adressen
+    står allerede som standardverdi i det offentlige frontend-repoet (`app.js`, `index.html`).
   - **Innloggingsmappen `/app/.wwebjs_auth` er et Railway-volum.** Den skal aldri slettes, bare
     tømmes (`clearAuthState()`). `fs.rmSync` på selve mappen gir `EBUSY`. Før PR #1 i
     `whatsapp-service` ga det en krasj-løkke uten QR-kode («Application failed to respond»).
@@ -176,8 +179,7 @@ Bare navnene står her, aldri verdiene. Verdiene ligger i Railway, ikke i repoet
     - `428`: forbindelsen ble lukket. Normalt, kobler til selv.
     - `405`: avvist, ofte for gammel versjon.
     - `401`: logget ut av WhatsApp, krever ny QR.
-    - `440`: en annen tilkobling tok over. Den sender meldinger til `/messages/ingest` og varsler frakobling til
-  `/integrations/whatsapp/status`.
+    - `440`: en annen tilkobling tok over.
 - **HomeControl** (repo `t-rulez/home-control`): eierens egen, separate løsning for
   varmestyring (Mill, MELCloud, Adax). Den er ikke del av Brief, og Brief når den bare via proxyen
   `/heating/*`. Endringer i ovnslogikken gjøres i HomeControl, og repoet kan legges til i økten
