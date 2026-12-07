@@ -387,6 +387,9 @@ async def get_heating_user(authorization: Optional[str] = Header(None)) -> dict:
     return user
 
 HeatingUser = Annotated[dict, Depends(get_heating_user)]
+# Samme regel brukes for WhatsApp-koblingen (status, QR, utlogging): bare eieren, eller
+# e-postene i HEATING_ALLOWED_EMAILS, skal kunne se QR-koden eller koble fra WhatsApp.
+OwnerUser = HeatingUser
 
 # ─── AI-behandling ────────────────────────────────────────────────────────────
 
@@ -1260,12 +1263,18 @@ def _get_wa_url(settings: dict) -> str:
     """Henter WhatsApp-URL fra brukerinnstillinger, med fallback til miljøvariabel."""
     return settings.get("wa_service_url") or os.environ.get("WHATSAPP_SERVICE_URL", "")
 
+def _wa_headers() -> dict:
+    """WhatsApp-tjenesten krever API_TOKEN på /qr, /qr-data, /logout og /fetch-history
+    (frontend-koden er offentlig, så adressen til tjenesten er kjent). Backend sender
+    tokenet server-side - det skal aldri til nettleseren."""
+    return {"x-api-token": os.environ.get("API_TOKEN", "")}
+
 def _get_api_key(settings: dict) -> str:
     """Henter Claude API-nøkkel fra brukerinnstillinger, med fallback til miljøvariabel."""
     return settings.get("claude_api_key") or os.environ.get("ANTHROPIC_API_KEY", "")
 
 @app.get("/whatsapp/status")
-async def whatsapp_status(user: CurrentUser):
+async def whatsapp_status(user: OwnerUser):
     """Proxy til WhatsApp-tjenesten for å unngå CORS."""
     settings = await get_user_settings(user["id"])
     wa_url = _get_wa_url(settings)
@@ -1273,31 +1282,33 @@ async def whatsapp_status(user: CurrentUser):
         return {"ready": False, "hasQr": False, "error": "WhatsApp-tjeneste ikke konfigurert"}
     try:
         async with httpx.AsyncClient(timeout=10) as client:
-            res = await client.get(f"{wa_url}/")
+            res = await client.get(f"{wa_url}/", headers=_wa_headers())
             return res.json()
     except Exception as e:
         return {"ready": False, "hasQr": False, "error": str(e)}
 
 @app.get("/whatsapp/qr")
-async def whatsapp_qr(user: CurrentUser):
+async def whatsapp_qr(user: OwnerUser):
     """Proxy QR-kode fra WhatsApp-tjenesten."""
     settings = await get_user_settings(user["id"])
     wa_url = _get_wa_url(settings)
     if not wa_url:
         raise HTTPException(status_code=503, detail="WhatsApp-tjeneste ikke konfigurert")
     async with httpx.AsyncClient(timeout=10) as client:
-        res = await client.get(f"{wa_url}/qr")
-        return {"html": res.text}
+        res = await client.get(f"{wa_url}/qr-data", headers=_wa_headers())
+        if res.status_code == 401:
+            raise HTTPException(status_code=502, detail="WhatsApp-tjenesten avviste tokenet (sjekk API_TOKEN i begge tjenestene)")
+        return res.json()
 
 @app.post("/whatsapp/logout")
-async def whatsapp_logout(user: CurrentUser):
+async def whatsapp_logout(user: OwnerUser):
     """Logger ut av WhatsApp og sletter sesjonen."""
     settings = await get_user_settings(user["id"])
     wa_url = _get_wa_url(settings)
     if not wa_url:
         raise HTTPException(status_code=503, detail="WhatsApp-tjeneste ikke konfigurert")
     async with httpx.AsyncClient(timeout=10) as client:
-        res = await client.post(f"{wa_url}/logout")
+        res = await client.post(f"{wa_url}/logout", headers=_wa_headers())
         return res.json()
 
 # ─── Varme-proxy (home-control) ──────────────────────────────────────────────
@@ -1432,14 +1443,14 @@ async def fix_null_users(user: CurrentUser):
     return {"ok": True, "fixed": count}
 
 @app.post("/whatsapp/fetch-history")
-async def whatsapp_fetch_history(user: CurrentUser):
+async def whatsapp_fetch_history(user: OwnerUser):
     """Trigger historisk henting fra WhatsApp-tjenesten."""
     settings = await get_user_settings(user["id"])
     wa_url = _get_wa_url(settings)
     if not wa_url:
         raise HTTPException(status_code=503, detail="WhatsApp-tjeneste ikke konfigurert")
     async with httpx.AsyncClient(timeout=300) as client:
-        res = await client.post(f"{wa_url}/fetch-history")
+        res = await client.post(f"{wa_url}/fetch-history", headers=_wa_headers())
         return res.json()
 
 
